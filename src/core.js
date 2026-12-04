@@ -224,8 +224,10 @@ const App = {
   cleanup: null,
   battery: null,
   duration: Store.get('duration', 'full'),
-  show(node) {
+  current: '',
+  show(node, name) {
     if (this.cleanup) { const c = this.cleanup; this.cleanup = null; c(); }
+    this.current = name || '';
     $('#view').replaceChildren(node);
     window.scrollTo(0, 0);
   },
@@ -265,6 +267,7 @@ function headline(activeId, locked) {
         }))),
       h('div', { class: 'hl-tools' },
         h('button', { class: 'hl-tool nav', type: 'button', tabindex: tab, onclick: () => renderHome('games') }, 'All games'),
+        accountButton(locked),
         soundButton())));
 }
 function frametitle(title, sub, right) {
@@ -305,13 +308,16 @@ function booktabs(head, rows, numCols = []) {
 /* ---------- Home ---------- */
 function renderHome(scrollTo) {
   App.battery = null;
-  const best = Store.get('best', {});
+  const local = Store.get('best', {});
+  const best = {};
+  GAMES.forEach((g) => { const k = g.id + ':full'; const v = Math.max(local[k] || 0, Cloud.best(k)); if (v) best[k] = v; });
   const totalMin = GAMES.reduce((a, g) => a + g.minutes, 0);
   const hero = h('section', { class: 'hero' },
     h('div', { class: 'wrap' },
       h('div', {},
         h('h1', {}, 'Cognidrome'),
         h('p', { class: 'hero-sub' }, 'Timed practice for game-based job assessments, with levels that adapt to how you play.'),
+        Cloud.user ? h('p', { class: 'hero-hello' }, `Signed in as ${Cloud.displayName()}. Your timed runs save to your profile.`) : null,
         h('div', { class: 'hero-actions' },
           h('button', { class: 'btn on-dark', type: 'button', onclick: startBattery }, 'Start mock assessment'),
           h('button', { class: 'btn line', type: 'button', onclick: () => $('#games').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }) }, 'Browse the games'))),
@@ -343,7 +349,7 @@ function renderHome(scrollTo) {
       h('div', { class: 'section-head' }, h('h2', {}, 'How practice works'), h('p', {}, 'Three ways to play every game.')),
       how),
   ];
-  App.show(page({ hero, body }));
+  App.show(page({ hero, body }), 'home');
   if (scrollTo === 'games') $('#games').scrollIntoView();
 }
 
@@ -384,7 +390,7 @@ function renderIntro(g) {
   App.show(slide({
     active: g.id, title: g.name, sub: g.tests + ' Practice for ' + g.practiceFor + '.', center: g.name,
     body: h('div', { class: 'columns' }, left, right),
-  }));
+  }), 'intro');
 }
 
 /* ---------- Practice complete ---------- */
@@ -415,8 +421,17 @@ function renderResults(g, S, seconds) {
   const isBest = S.score > 0 && S.score > prev;
   if (isBest) { best[key] = S.score; Store.set('best', best); }
   const hist = Store.get('hist', {});
-  hist[g.id] = [{ d: Date.now(), s: S.score, a: acc, l: S.maxLevel, m: mode }].concat(hist[g.id] || []).slice(0, 10);
+  hist[g.id] = [{ d: Date.now(), s: S.score, a: acc, l: S.maxLevel, m: mode, c: Cloud.user ? 1 : 0 }].concat(hist[g.id] || []).slice(0, 10);
   Store.set('hist', hist);
+  let cloudLine;
+  if (Cloud.user) {
+    cloudLine = h('p', { class: 'cloud-line' }, 'Saving to your profile...');
+    Cloud.saveRun({ game: g.id, mode, score: S.score, acc, lvl: S.maxLevel, correct: S.correct, wrong: S.wrong, avgRt: avg == null ? null : Math.round(avg * 1000) / 1000, secs: seconds })
+      .then((r) => { cloudLine.textContent = r.newBest ? 'Saved to your profile. New best for your account.' : 'Saved to your profile.'; cloudLine.classList.add('ok'); })
+      .catch((err) => { cloudLine.textContent = "Couldn't save to your profile: " + friendlyError(err); cloudLine.classList.add('bad'); });
+  } else {
+    cloudLine = h('p', { class: 'cloud-line' }, h('button', { class: 'btn link', type: 'button', onclick: () => renderAuth('signin') }, 'Sign in or create an account'), ' to save runs and track your progress over time.');
+  }
   if (App.battery) App.battery.results.push({ g, score: S.score, acc, lvl: S.maxLevel });
 
   let advice;
@@ -442,7 +457,8 @@ function renderResults(g, S, seconds) {
       h('div', { class: 'columns' },
         block('Score', '',
           h('div', { class: 'res-num' }, String(S.score)),
-          h('p', { class: 'res-cap' }, 'points', isBest ? h('span', { class: 'tag' }, 'New best') : (prev ? `, best so far ${prev}` : ''))),
+          h('p', { class: 'res-cap' }, 'points', isBest ? h('span', { class: 'tag' }, 'New best') : (prev ? `, best so far ${prev}` : '')),
+          cloudLine),
         booktabs(['Measure', 'Value'], [
           ['Correct', S.correct], ['Mistakes', S.wrong], ['Accuracy', acc + '%'],
           ['Highest level', `${S.maxLevel} of ${g.maxLevel}`], ['Average response', avg == null ? 'n/a' : avg.toFixed(2) + ' s'], ['Answered', answered],
@@ -638,7 +654,7 @@ function startRun(g, mode) {
     setTimeout(() => { if ($('#view').contains(node)) renderResults(g, S, seconds); }, 1400);
   }
 
-  App.show(node);
+  App.show(node, 'play');
   App.cleanup = () => finish('silent');
   document.addEventListener('keydown', onKey);
 
@@ -671,4 +687,14 @@ function startRun(g, mode) {
    ========================================================= */
 function boot() {
   renderHome();
+  Cloud.subscribe(() => {
+    paintAccountButtons();
+    if (App.current === 'home') renderHome();
+    else if (App.current === 'auth' && Cloud.user) renderProfile();
+    else if (App.current === 'profile') {
+      if (!Cloud.user) renderHome();
+      else { const t = document.querySelector('.frametitle h1'); if (t) t.textContent = Cloud.displayName(); }
+    }
+  });
+  Cloud.start();
 }

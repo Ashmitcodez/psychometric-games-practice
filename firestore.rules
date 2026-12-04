@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'createdAt', 'best', 'imported'])
+        && (!('name' in d) || (d.name is string && d.name.size() <= 60))
+        && (!('best' in d) || (d.best is map && d.best.size() <= 40))
+        && (!('imported' in d) || d.imported is bool);
+    }
+    function validRun(d) {
+      return d.keys().hasOnly(['game', 'mode', 'score', 'acc', 'lvl', 'correct', 'wrong', 'avgRt', 'secs', 'at'])
+        && d.game is string && d.game.size() <= 24
+        && d.mode in ['full', 'sprint']
+        && d.score is int && d.score >= 0 && d.score <= 1000000
+        && d.acc is int && d.acc >= 0 && d.acc <= 100
+        && d.lvl is int && d.lvl >= 1 && d.lvl <= 12
+        && d.at is timestamp;
+    }
+    // Each user can only see and change their own profile and runs.
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+      match /runs/{runId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validRun(request.resource.data);
+        allow update: if false;
+      }
+    }
+  }
+}

@@ -7,6 +7,8 @@ tpl = (src / "template.html").read_text()
 css = (src / "style.css").read_text()
 js_parts = [
     (src / "core.js").read_text(),
+    (src / "cloud.js").read_text(),
+    (src / "account.js").read_text(),
     (src / "games" / "numbers.js").read_text(),
     (src / "games" / "spatial.js").read_text(),
     (src / "games" / "people.js").read_text(),

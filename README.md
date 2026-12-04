@@ -29,7 +29,7 @@ The **Start mock assessment** button on the home screen picks four random games 
 - Every game starts at level 1 and goes up to level 12.
 - A correct answer scores `10 × current level` points (some games add a bonus for efficiency), so climbing levels matters more than raw answer count.
 - Mistakes and timeouts drop you a level. Below roughly 65% accuracy your level keeps falling, which caps your score.
-- Your best score and last 10 runs for each game are saved in your browser (nothing is sent anywhere).
+- Without an account, your best score and last 10 runs for each game are saved in your browser. With an account they are saved to your profile (see below).
 
 ### Sound
 
@@ -139,6 +139,29 @@ All sound effects are generated live in the browser. Use the **Sound on / Sound 
 
 ---
 
+## Accounts and progress tracking
+
+You can play without an account; scores are then kept in your browser. Signing in adds:
+
+- **Every timed run saved** to your profile with its date, score, accuracy and highest level.
+- **Best scores per game**, kept separately for full-length runs and 1 minute sprints, on any device you sign in from.
+- **A progress graph** on your profile: pick a game from the dropdown, choose Full length or Sprint, and see your score for every run over time with a best-so-far line. Hover (or use the arrow keys) to read each run; a table view is one click away.
+- **Import**: runs played in a browser before you signed in can be added to your account from the profile page.
+
+### Signing in
+
+- **Continue with Google**: use your Gmail or any Google account. Your password stays with Google.
+- **Email and password**: create an account with your name, email and a password of at least 8 characters. "Forgot password?" sends a reset link to your email.
+
+### How passwords and data are protected
+
+- Accounts are handled by **Firebase Authentication**. Passwords are sent straight to Firebase over HTTPS and stored only as salted scrypt hashes; this site never sees, stores or logs a password.
+- Scores are stored in **Cloud Firestore** (Sydney region). The security rules in [`firestore.rules`](firestore.rules) only let a signed-in user read and write their own profile and runs, reject malformed scores, and make saved runs read-only.
+- You can delete your account and all saved runs from the profile page at any time.
+- The Firebase web config in `src/cloud.js` is a public identifier, not a secret; access is controlled by the security rules above.
+
+---
+
 ## Running it locally
 
 The whole site is a single self-contained `index.html` with no dependencies. Download it and open it in any modern browser.
@@ -154,6 +177,8 @@ python3 build.py   # inlines src/style.css and src/*.js into index.html
 | `src/template.html` | Page shell |
 | `src/style.css` | All styles |
 | `src/core.js` | App shell, game runner, scoring, sound engine, shapes |
+| `src/cloud.js` | Accounts and saved scores (Firebase Authentication + Firestore) |
+| `src/account.js` | Sign-in, profile page and the progress chart |
 | `src/games/numbers.js` | Number Forge, Echo Shapes, Recall Chain, Light Count |
 | `src/games/spatial.js` | Track Slide, Snapshot, Pattern Spin, Odd Out |
 | `src/games/people.js` | Red Light, Face Read |

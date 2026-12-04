@@ -155,8 +155,8 @@ const Sfx = (() => {
    Shapes (SVG, 100x100 viewBox)
    ========================================================= */
 const C = {
-  blue: '#3D5AFE', coral: '#EA4A52', mint: '#12A673', amber: '#F2A20A',
-  violet: '#7A4BD9', ink: '#1B1F3B', sky: '#2FA8F0', pink: '#F05FA6',
+  blue: '#3333B2', coral: '#C21E2B', mint: '#1C7A35', amber: '#E09200',
+  violet: '#7B3FA0', ink: '#191959', sky: '#2E86C1', pink: '#D3548F',
 };
 function polyPts(n, r, rot) {
   const p = [];
@@ -224,74 +224,144 @@ const App = {
   cleanup: null,
   battery: null,
   duration: Store.get('duration', 'full'),
-  show(node, mode) {
+  show(node) {
     if (this.cleanup) { const c = this.cleanup; this.cleanup = null; c(); }
-    document.body.classList.toggle('home-mode', mode === 'home');
     $('#view').replaceChildren(node);
     window.scrollTo(0, 0);
   },
 };
 
-const ICON_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
-const ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 5"/><path d="M22 9l-5 5"/></svg>';
-function paintSoundToggle() {
-  const b = $('#soundToggle');
-  const on = !Sfx.muted;
-  b.setAttribute('aria-pressed', String(on));
-  b.innerHTML = (on ? ICON_SOUND_ON : ICON_SOUND_OFF) + `<span>${on ? 'Sound on' : 'Sound off'}</span>`;
-}
 
 function durationFor(g) {
   if (App.battery) return g.minutes * 60;
   return App.duration === 'sprint' ? 60 : g.minutes * 60;
 }
 function bestKey(g) { return g.id + ':' + (App.battery || App.duration === 'full' ? 'full' : 'sprint'); }
+function leaveBattery(fn) { App.battery = null; fn(); }
 
-/* ---------- Home ---------- */
-function renderHome() {
-  App.battery = null;
-  const best = Store.get('best', {});
-  const gameRow = (g) => {
-    const grp = groupOf(g);
-    const b = best[g.id + ':full'];
-    return h('button', { class: 'game-row', type: 'button', style: { '--tint': grp.tint, '--gink': grp.ink }, onclick: () => renderIntro(g) },
-      h('span', { class: 'gicon', html: g.icon }),
-      h('span', { class: 'gtext' },
-        h('strong', {}, g.name),
-        h('span', { class: 'gdesc' }, g.blurb),
-        h('span', { class: 'gfor' }, 'Practice for ' + g.practiceFor)),
-      h('span', { class: 'gmeta' },
-        h('span', {}, g.minutes + ' min'),
-        b ? h('span', { class: 'gbest' }, 'Best ' + b) : null));
-  };
-  const node = h('div', { class: 'home' },
-    h('section', { class: 'home-head' },
-      h('div', {},
-        h('h1', { class: 'brand' }, 'Cognidrome', h('span', { class: 'brand-glyphs', 'aria-hidden': 'true' }, h('i', { class: 'g1' }), h('i', { class: 'g2' }), h('i', { class: 'g3' }))),
-        h('p', { class: 'lede' }, 'Ten timed brain games for practising game-based job assessments. Levels adapt to how you play, and every run is scored on speed and accuracy against the clock.')),
-      h('div', { class: 'head-cta' },
-        h('h2', {}, 'Mock assessment'),
-        h('p', {}, 'Four random games back to back at full length, the way a real invite runs.'),
-        h('button', { class: 'btn', type: 'button', onclick: startBattery }, 'Start mock assessment'))),
-    h('div', { class: 'groups' },
-      GROUPS.map((grp) => h('section', { class: 'group' },
-        h('header', { class: 'group-head' }, h('h2', {}, grp.name), h('p', {}, grp.sub)),
-        h('div', { class: 'game-list' }, GAMES.filter((g) => g.group === grp.id).map(gameRow))))),
-    h('footer', { class: 'foot' },
-      h('p', {}, 'Unofficial practice tool. Not affiliated with or endorsed by HireVue or any assessment provider. The games are modelled on publicly described task types; all visuals and sounds here are original.'),
-      h('p', {}, 'Scores are saved in this browser only.')));
-  App.show(node, 'home');
+/* ---------- slide building blocks ---------- */
+function soundButton() {
+  const b = h('button', { class: 'hl-tool', type: 'button' });
+  const paint = () => { b.textContent = Sfx.muted ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', String(!Sfx.muted)); };
+  b.addEventListener('click', () => { Sfx.setMuted(!Sfx.muted); paint(); if (!Sfx.muted) { Sfx.unlock(); Sfx.select(); } });
+  paint();
+  return b;
+}
+function headline(activeId, locked) {
+  const tab = locked ? '-1' : null;
+  return h('nav', { class: 'headline' + (locked ? ' locked' : ''), 'aria-label': 'Site' },
+    h('div', { class: 'wrap' },
+      h('div', { class: 'hl-left' },
+        h('button', { class: 'hl-brand hl-tool nav', type: 'button', tabindex: tab, onclick: () => renderHome() }, 'Cognidrome'),
+        h('div', { class: 'hl-sections' }, GROUPS.map((grp) => {
+          const games = GAMES.filter((g) => g.group === grp.id);
+          const active = games.some((g) => g.id === activeId);
+          return h('div', { class: 'hl-sec' + (active ? ' active' : '') },
+            h('button', { class: 'hl-name', type: 'button', tabindex: tab, onclick: () => leaveBattery(() => renderIntro(games[0])) }, grp.name),
+            h('div', { class: 'hl-dots' }, games.map((g) => h('button', {
+              class: 'hl-dot' + (g.id === activeId ? ' on' : ''), type: 'button', title: g.name, 'aria-label': g.name, tabindex: tab,
+              onclick: () => leaveBattery(() => renderIntro(g)),
+            }))));
+        }))),
+      h('div', { class: 'hl-tools' },
+        h('button', { class: 'hl-tool nav', type: 'button', tabindex: tab, onclick: () => renderHome('games') }, 'All games'),
+        soundButton())));
+}
+function frametitle(title, sub, right) {
+  return h('header', { class: 'frametitle' },
+    h('div', { class: 'wrap' },
+      h('div', {}, h('h1', {}, title), sub ? h('p', { class: 'ft-sub' }, sub) : null),
+      right || null));
+}
+function footline() {
+  return h('footer', { class: 'footline' },
+    h('div', { class: 'fl-a' }, 'Cognidrome'),
+    h('div', { class: 'fl-b' }, 'Unofficial practice tool. Not affiliated with HireVue or any assessment provider.'),
+    h('div', { class: 'fl-c' }, 'Scores stay in this browser'));
+}
+function page(o) {
+  return h('div', { class: 'page' + (o.cls ? ' ' + o.cls : '') },
+    headline(o.active, o.locked),
+    o.hero || null,
+    o.title ? frametitle(o.title, o.sub, o.right) : null,
+    o.progress || null,
+    h('main', { class: 'frame-body' }, h('div', { class: 'wrap' }, o.body)),
+    footline());
+}
+const slide = page;
+function block(title, kind, ...body) {
+  return h('div', { class: 'block' + (kind ? ' ' + kind : '') },
+    h('div', { class: 'block-title' }, title),
+    h('div', { class: 'block-body' }, body));
+}
+function itemize(items) { return h('ul', { class: 'itemize' }, items.map((i) => h('li', {}, i))); }
+function booktabs(head, rows, numCols = []) {
+  const cls = (i) => (numCols.includes(i) ? 'num' : null);
+  return h('table', { class: 'booktabs' },
+    h('thead', {}, h('tr', {}, head.map((t, i) => h('th', { class: cls(i) }, t)))),
+    h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c, i) => h('td', { class: cls(i) }, String(c)))))));
 }
 
-/* ---------- Intro ---------- */
+/* ---------- Home ---------- */
+function renderHome(scrollTo) {
+  App.battery = null;
+  const best = Store.get('best', {});
+  const totalMin = GAMES.reduce((a, g) => a + g.minutes, 0);
+  const hero = h('section', { class: 'hero' },
+    h('div', { class: 'wrap' },
+      h('div', {},
+        h('h1', {}, 'Cognidrome'),
+        h('p', { class: 'hero-sub' }, 'Timed practice for game-based job assessments, with levels that adapt to how you play.'),
+        h('div', { class: 'hero-actions' },
+          h('button', { class: 'btn on-dark', type: 'button', onclick: startBattery }, 'Start mock assessment'),
+          h('button', { class: 'btn line', type: 'button', onclick: () => $('#games').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth' }) }, 'Browse the games'))),
+      h('div', { class: 'hero-facts' },
+        h('div', {}, h('span', {}, 'Games'), h('b', {}, String(GAMES.length))),
+        h('div', {}, h('span', {}, 'Levels per game'), h('b', {}, '12')),
+        h('div', {}, h('span', {}, 'Full set, back to back'), h('b', {}, `${totalMin} min`)),
+        h('div', {}, h('span', {}, 'Mock assessment'), h('b', {}, '4 games')))));
+  const toc = h('ol', { class: 'toc' }, GROUPS.map((grp, gi) => h('li', {},
+    h('div', { class: 'toc-head' }, h('span', { class: 'toc-num' }, String(gi + 1)), h('h2', {}, grp.name), h('span', { class: 'toc-desc' }, grp.sub)),
+    h('div', { class: 'toc-table' },
+      h('div', { class: 'toc-row toc-th', 'aria-hidden': 'true' }, h('span'), h('span', {}, 'Game'), h('span', { class: 'toc-blurb' }, 'What you do'), h('span', { class: 'toc-for' }, 'Practice for'), h('span', { class: 'num' }, 'Length'), h('span', { class: 'num' }, 'Best')),
+      GAMES.filter((g) => g.group === grp.id).map((g) => h('button', { class: 'toc-row', type: 'button', onclick: () => renderIntro(g) },
+        h('span', { class: 'tri', 'aria-hidden': 'true' }),
+        h('span', { class: 'toc-name', 'data-for': 'Practice for ' + g.practiceFor }, g.name),
+        h('span', { class: 'toc-blurb' }, g.blurb),
+        h('span', { class: 'toc-for' }, g.practiceFor),
+        h('span', { class: 'num' }, g.minutes + ' min'),
+        h('span', { class: 'num' }, best[g.id + ':full'] ? String(best[g.id + ':full']) : '')))))));
+  const how = h('div', { class: 'trio' },
+    block('Practice round', '', h('p', {}, 'Untimed questions with an explanation after every answer. Use it to learn the rules and controls of a game before the clock matters.')),
+    block('Timed run', '', h('p', {}, 'The full game length, or a one minute sprint. Right answers move you up a level and score more; mistakes move you down.')),
+    block('Mock assessment', 'example', h('p', {}, 'Four random games back to back at full length, then a summary table, the way a real invite runs.')));
+  const body = [
+    h('section', { class: 'section', id: 'games' },
+      h('div', { class: 'section-head' }, h('h2', {}, 'The games'), h('p', {}, 'Choose a game to read its rules, practise, or start a timed run.')),
+      toc),
+    h('section', { class: 'section' },
+      h('div', { class: 'section-head' }, h('h2', {}, 'How practice works'), h('p', {}, 'Three ways to play every game.')),
+      how),
+  ];
+  App.show(page({ hero, body }));
+  if (scrollTo === 'games') $('#games').scrollIntoView();
+}
+
+/* ---------- Game page ---------- */
 function renderIntro(g) {
-  const grp = groupOf(g);
   const hist = (Store.get('hist', {})[g.id] || []).slice(0, 5);
-  const inBattery = !!App.battery;
-  let seg = null;
-  if (!inBattery) {
-    const fullBtn = h('button', { type: 'button', 'aria-pressed': String(App.duration === 'full') }, `Full (${g.minutes} min)`);
-    const sprintBtn = h('button', { type: 'button', 'aria-pressed': String(App.duration === 'sprint') }, 'Sprint (1 min)');
+  const b = App.battery;
+  let runBlock;
+  const startBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => startRun(g, 'timed') }, 'Start timed run');
+  const practiceBtn = h('button', { class: 'btn outline', type: 'button', onclick: () => startRun(g, 'practice') }, 'Practice round (untimed)');
+  const practiceNote = h('p', { class: 'small' }, `The practice round is ${g.practiceTrials} ${g.practiceUnit || 'questions'} with an explanation after each answer.`);
+  if (b) {
+    runBlock = block('Mock assessment', 'alert',
+      h('p', {}, `Game ${b.idx + 1} of ${b.queue.length}, played at full length (${g.minutes} min).`),
+      h('div', { class: 'stack' }, startBtn, practiceBtn), practiceNote);
+  } else {
+    const fullBtn = h('button', { type: 'button', 'aria-pressed': String(App.duration === 'full') }, `Full, ${g.minutes} min`);
+    const sprintBtn = h('button', { type: 'button', 'aria-pressed': String(App.duration === 'sprint') }, 'Sprint, 1 min');
     const set = (d) => {
       App.duration = d; Store.set('duration', d);
       fullBtn.setAttribute('aria-pressed', String(d === 'full'));
@@ -299,52 +369,38 @@ function renderIntro(g) {
     };
     fullBtn.onclick = () => set('full');
     sprintBtn.onclick = () => set('sprint');
-    seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Run length' }, fullBtn, sprintBtn);
+    runBlock = block('Run length', '',
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Run length' }, fullBtn, sprintBtn),
+      h('div', { class: 'stack' }, startBtn, practiceBtn), practiceNote);
   }
-  const node = h('div', { class: 'intro', style: { '--tint': grp.tint, '--gink': grp.ink } },
-    inBattery
-      ? h('div', { class: 'battery-tag' }, `Mock assessment: game ${App.battery.idx + 1} of ${App.battery.queue.length}`)
-      : h('button', { class: 'btn ghost', type: 'button', onclick: renderHome }, 'Back to all games'),
-    h('div', { class: 'intro-grid' },
-      h('article', { class: 'intro-main' },
-        h('div', { class: 'intro-icon', html: g.icon }),
-        h('h1', {}, g.name),
-        h('p', { class: 'intro-tests' }, g.tests + ' Practice for ' + g.practiceFor + '.'),
-        h('h3', {}, 'How it works'),
-        h('ul', { class: 'rules' }, g.rules.map((r) => h('li', {}, r))),
-        h('h3', {}, 'Controls'),
-        h('p', {}, g.controls),
-        g.tip ? [h('h3', {}, 'Strategy'), h('p', {}, g.tip)] : null),
-      h('aside', { class: 'intro-side' },
-        h('div', { class: 'side-card' },
-          seg ? [h('h4', {}, 'Run length'), seg] : h('p', { class: 'side-note' }, `Full length: ${g.minutes} min.`),
-          h('button', { class: 'btn primary big', type: 'button', onclick: () => startRun(g, 'timed') }, 'Start timed run'),
-          h('button', { class: 'btn soft big', type: 'button', onclick: () => startRun(g, 'practice') }, 'Practice round (untimed)'),
-          h('p', { class: 'side-note' }, `The practice round is ${g.practiceTrials} ${g.practiceUnit || 'questions'} with explanations after each answer.`)),
-        hist.length ? h('div', { class: 'side-card' },
-          h('h4', {}, 'Recent runs'),
-          h('ul', { class: 'history' }, hist.map((r) => h('li', {},
-            h('span', {}, `${r.s} pts, level ${r.l}`),
-            h('span', {}, `${r.a}% ${r.m === 'sprint' ? 'sprint' : ''}`))))) : null)));
-  App.show(node);
+  const left = h('div', {},
+    block('How it works', '', itemize(g.rules)),
+    block('Controls', '', h('p', {}, g.controls)),
+    g.tip ? block('Strategy', 'example', h('p', {}, g.tip)) : null);
+  const right = h('div', {},
+    runBlock,
+    hist.length ? block('Recent runs', '', booktabs(['Score', 'Accuracy', 'Level', 'Length'], hist.map((r) => [r.s, r.a + '%', r.l, r.m === 'sprint' ? 'Sprint' : 'Full']), [0, 1, 2])) : null,
+    b ? null : h('button', { class: 'btn link', type: 'button', onclick: renderHome }, 'Back to the outline'));
+  App.show(slide({
+    active: g.id, title: g.name, sub: g.tests + ' Practice for ' + g.practiceFor + '.', center: g.name,
+    body: h('div', { class: 'columns' }, left, right),
+  }));
 }
 
 /* ---------- Practice complete ---------- */
 function renderPracticeDone(g, S) {
-  const grp = groupOf(g);
   const total = S.correct + S.wrong;
-  const node = h('div', { class: 'intro', style: { '--tint': grp.tint, '--gink': grp.ink } },
-    h('div', { class: 'intro-grid' },
-      h('article', { class: 'intro-main' },
-        h('div', { class: 'intro-icon', html: g.icon }),
-        h('h1', {}, 'Practice complete'),
-        h('p', { class: 'intro-tests' }, `You got ${S.correct} of ${total} right. The timed run uses the same rules, starts at level 1 and climbs as you answer correctly.`)),
-      h('aside', { class: 'intro-side' },
-        h('div', { class: 'side-card' },
-          h('button', { class: 'btn primary big', type: 'button', onclick: () => startRun(g, 'timed') }, 'Start timed run'),
-          h('button', { class: 'btn soft big', type: 'button', onclick: () => startRun(g, 'practice') }, 'Practise again'),
-          h('button', { class: 'btn ghost', type: 'button', onclick: () => renderIntro(g) }, 'Back to rules')))));
-  App.show(node);
+  App.show(slide({
+    active: g.id, title: 'Practice complete', sub: g.name, center: g.name,
+    body: h('div', { class: 'columns' },
+      block('Summary', 'example',
+        h('p', {}, `You got ${S.correct} of ${total} right.`),
+        h('p', {}, 'The timed run uses the same rules. It starts at level 1 and climbs as you answer correctly, so accuracy early on pays off later.')),
+      h('div', { class: 'stack' },
+        h('button', { class: 'btn primary', type: 'button', onclick: () => startRun(g, 'timed') }, 'Start timed run'),
+        h('button', { class: 'btn outline', type: 'button', onclick: () => startRun(g, 'practice') }, 'Practise again'),
+        h('button', { class: 'btn link', type: 'button', onclick: () => renderIntro(g) }, 'Back to the rules'))),
+  }));
 }
 
 /* ---------- Results ---------- */
@@ -364,41 +420,37 @@ function renderResults(g, S, seconds) {
   if (App.battery) App.battery.results.push({ g, score: S.score, acc, lvl: S.maxLevel });
 
   let advice;
-  if (answered === 0) advice = ['No answers recorded', 'Have another go and answer as many as you can before the timer runs out.'];
-  else if (acc < 65) advice = ['Accuracy first', 'Below about 65% accuracy the level keeps dropping, which caps your score. Slow down slightly and aim for clean answers.'];
-  else if (S.maxLevel < 4) advice = ['Push the pace', 'Accuracy is solid. Answer a little faster so you see more questions and climb higher levels.'];
-  else if (acc >= 85 && S.maxLevel >= 7) advice = ['Strong run', 'High accuracy at high levels is exactly what adaptive scoring rewards. Try a full-length run if this was a sprint.'];
-  else advice = ['Good balance', 'You climbed levels while staying accurate. Keep the same rhythm and you should keep improving.'];
+  if (answered === 0) advice = ['No answers recorded', 'Have another go and answer as many as you can before the timer runs out.', 'alert'];
+  else if (acc < 65) advice = ['Accuracy first', 'Below about 65% accuracy the level keeps dropping, which caps your score. Slow down slightly and aim for clean answers.', 'alert'];
+  else if (S.maxLevel < 4) advice = ['Push the pace', 'Accuracy is solid. Answer a little faster so you see more questions and climb higher levels.', ''];
+  else if (acc >= 85 && S.maxLevel >= 7) advice = ['Strong run', 'High accuracy at high levels is exactly what adaptive scoring rewards. Try a full-length run if this was a sprint.', 'example'];
+  else advice = ['Good balance', 'You climbed levels while staying accurate. Keep the same rhythm and you should keep improving.', 'example'];
 
-  const inBattery = !!App.battery;
-  const last = inBattery && App.battery.idx >= App.battery.queue.length - 1;
-  const actions = inBattery
+  const b = App.battery;
+  const last = b && b.idx >= b.queue.length - 1;
+  const actions = b
     ? [h('button', { class: 'btn primary', type: 'button', onclick: nextBattery }, last ? 'See assessment summary' : 'Next game'),
-       h('button', { class: 'btn ghost', type: 'button', onclick: renderHome }, 'Leave mock assessment')]
+       h('button', { class: 'btn link', type: 'button', onclick: renderHome }, 'Leave mock assessment')]
     : [h('button', { class: 'btn primary', type: 'button', onclick: () => startRun(g, 'timed') }, 'Play again'),
-       h('button', { class: 'btn white', type: 'button', onclick: () => renderIntro(g) }, 'Rules'),
-       h('button', { class: 'btn ghost', type: 'button', onclick: renderHome }, 'All games')];
-
-  const stat = (v, label) => h('div', { class: 'stat' }, h('b', {}, v), h('span', {}, label));
-  const node = h('div', {},
-    inBattery ? h('div', { class: 'battery-tag' }, `Mock assessment: game ${App.battery.idx + 1} of ${App.battery.queue.length}`) : null,
-    h('div', { class: 'results' },
-      h('section', { class: 'res-score' },
-        h('div', { class: 'res-game' }, `${g.name}, ${mode === 'sprint' ? '1 minute sprint' : fmtTime(seconds) + ' run'}`),
-        h('div', {},
+       h('button', { class: 'btn outline', type: 'button', onclick: () => renderIntro(g) }, 'Rules and practice'),
+       h('button', { class: 'btn link', type: 'button', onclick: renderHome }, 'Back to the outline')];
+  const runName = mode === 'sprint' ? '1 minute sprint' : `${fmtTime(seconds)} run`;
+  App.show(slide({
+    active: g.id, title: 'Results', center: g.name,
+    sub: b ? `${g.name}, mock assessment game ${b.idx + 1} of ${b.queue.length}` : `${g.name}, ${runName}`,
+    body: [
+      h('div', { class: 'columns' },
+        block('Score', '',
           h('div', { class: 'res-num' }, String(S.score)),
-          h('div', { class: 'res-cap' }, 'points', isBest ? h('span', { class: 'new-best' }, 'New best') : prev ? `  (best ${prev})` : ''))),
-      h('div', { class: 'res-side' },
-        h('div', { class: 'stats' },
-          stat(String(S.correct), 'Correct'),
-          stat(String(S.wrong), 'Mistakes'),
-          stat(acc + '%', 'Accuracy'),
-          stat(String(S.maxLevel), 'Highest level'),
-          stat(avg == null ? 'n/a' : avg.toFixed(2) + 's', 'Avg response'),
-          stat(String(answered), 'Answered')),
-        h('div', { class: 'advice' }, h('h4', {}, advice[0]), h('p', {}, advice[1])),
-        h('div', { class: 'res-actions' }, actions))));
-  App.show(node);
+          h('p', { class: 'res-cap' }, 'points', isBest ? h('span', { class: 'tag' }, 'New best') : (prev ? `, best so far ${prev}` : ''))),
+        booktabs(['Measure', 'Value'], [
+          ['Correct', S.correct], ['Mistakes', S.wrong], ['Accuracy', acc + '%'],
+          ['Highest level', `${S.maxLevel} of ${g.maxLevel}`], ['Average response', avg == null ? 'n/a' : avg.toFixed(2) + ' s'], ['Answered', answered],
+        ], [1])),
+      block(advice[0], advice[2], h('p', {}, advice[1])),
+      h('div', { class: 'actions' }, actions),
+    ],
+  }));
 }
 
 /* ---------- Mock assessment (battery) ---------- */
@@ -413,17 +465,16 @@ function nextBattery() {
   b.idx++;
   if (b.idx < b.queue.length) return renderIntro(b.queue[b.idx]);
   const total = b.results.reduce((a, r) => a + r.score, 0);
-  const node = h('div', { class: 'summary' },
-    h('h1', {}, 'Mock assessment complete'),
-    h('p', { class: 'intro-tests' }, `Total ${total} points across ${b.results.length} games.`),
-    h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {}, 'Game'), h('th', {}, 'Score'), h('th', {}, 'Accuracy'), h('th', {}, 'Highest level'))),
-      h('tbody', {}, b.results.map((r) => h('tr', {}, h('td', {}, r.g.name), h('td', {}, String(r.score)), h('td', {}, r.acc + '%'), h('td', {}, String(r.lvl)))))),
-    h('div', { class: 'res-actions' },
-      h('button', { class: 'btn primary', type: 'button', onclick: startBattery }, 'Start another mock assessment'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: renderHome }, 'All games')));
   App.battery = null;
-  App.show(node);
+  App.show(slide({
+    title: 'Mock assessment summary', sub: `${total} points across ${b.results.length} games`, center: 'Mock assessment',
+    body: [
+      booktabs(['Game', 'Score', 'Accuracy', 'Highest level'], b.results.map((r) => [r.g.name, r.score, r.acc + '%', r.lvl]).concat([['Total', total, '', '']]), [1, 2, 3]),
+      h('div', { class: 'actions', style: { marginTop: '22px' } },
+        h('button', { class: 'btn primary', type: 'button', onclick: startBattery }, 'Start another mock assessment'),
+        h('button', { class: 'btn link', type: 'button', onclick: renderHome }, 'Back to the outline')),
+    ],
+  }));
 }
 
 /* =========================================================
@@ -437,31 +488,33 @@ function startRun(g, mode) {
   const timers = new Set();
   let inst = null, raf = 0, t0 = 0, lastWhole = -1;
 
-  const cells = Array.from({ length: g.maxLevel }, () => h('i'));
-  const levelCells = h('span', { class: 'lvl-cells', 'aria-hidden': 'true' }, cells);
   const levelNum = h('b', {}, '1');
   const scoreNum = h('b', {}, '0');
-  const scoreStat = h('div', { class: 'hud-stat score-stat' }, h('span', { class: 'lbl' }, 'Score'), scoreNum);
+  const timeNum = h('b', {}, practice ? `0/${g.practiceTrials}` : fmtTime(seconds));
+  const levelStat = h('div', { class: 'fts' }, h('span', {}, 'Level'), h('div', {}, levelNum, h('small', {}, ` / ${g.maxLevel}`)));
+  const scoreStat = h('div', { class: 'fts' }, h('span', {}, 'Score'), scoreNum);
+  const timeStat = h('div', { class: 'fts' }, h('span', {}, practice ? 'Practice' : 'Time left'), timeNum);
+  const right = h('div', { class: 'ft-stats' }, levelStat, scoreStat, timeStat,
+    h('button', { class: 'btn line', type: 'button', onclick: () => finish('quit') }, 'Quit'));
   const timerFill = h('i');
-  const timerText = h('span', { class: 'timer-text' }, practice ? `0/${g.practiceTrials}` : fmtTime(seconds));
-  const timerRow = h('div', { class: 'timer-row' }, h('div', { class: 'timer' + (practice ? ' is-practice' : '') }, timerFill), timerText);
+  const progress = h('div', { class: 'progress' + (practice ? ' practice' : '') }, timerFill);
   const stage = h('div', { class: 'stage' });
   const msg = h('div', { class: 'msg', 'aria-live': 'polite' });
-  const node = h('div', { class: 'play' },
-    h('div', { class: 'hud' },
-      h('button', { class: 'btn white small', type: 'button', onclick: () => finish('quit') }, 'Quit'),
-      h('div', { class: 'hud-title' }, h('strong', {}, g.name), h('span', {}, practice ? 'Practice round' : 'Timed run')),
-      h('div', { class: 'hud-stat lvl-stat' }, h('span', { class: 'lbl' }, 'Level'), levelNum, levelCells),
-      scoreStat),
-    timerRow, stage, msg);
+  const b = App.battery;
+  const node = slide({
+    cls: 'play-page', active: g.id, locked: true, title: g.name, center: g.name,
+    sub: practice ? 'Practice round' : (b ? `Mock assessment, game ${b.idx + 1} of ${b.queue.length}` : 'Timed run'),
+    right, progress, body: [stage, msg],
+  });
 
+  let bumpTimer = 0;
   function paintLevel(up) {
     levelNum.textContent = String(S.level);
-    cells.forEach((c, i) => c.classList.toggle('on', i < S.level));
-    levelCells.classList.toggle('up', !!up);
+    if (up) {
+      levelStat.classList.remove('up'); void levelStat.offsetWidth; levelStat.classList.add('up');
+      clearTimeout(bumpTimer); bumpTimer = setTimeout(() => levelStat.classList.remove('up'), 400);
+    }
   }
-  paintLevel(false);
-
   let flashTimer = 0;
   function flash(kind) {
     stage.classList.remove('ok', 'bad');
@@ -483,7 +536,7 @@ function startRun(g, mode) {
   function countTrial() {
     S.trials++;
     if (practice) {
-      timerText.textContent = `${Math.min(S.trials, g.practiceTrials)}/${g.practiceTrials}`;
+      timeNum.textContent = `${Math.min(S.trials, g.practiceTrials)}/${g.practiceTrials}`;
       timerFill.style.transform = `scaleX(${Math.max(0, 1 - S.trials / g.practiceTrials)})`;
       if (S.trials >= g.practiceTrials && !S.finishing) {
         S.finishing = true;
@@ -520,8 +573,7 @@ function startRun(g, mode) {
       scoreNum.textContent = String(S.score);
       if (o.rt != null) S.rts.push(o.rt);
       if (o.sound !== false) Sfx.correct();
-      if (o.flash !== false) flash('ok');
-      if (o.flash !== false) popPoints(pts);
+      if (o.flash !== false) { flash('ok'); popPoints(pts); }
       if (practice) say(o.note || 'Correct.', 'ok'); else say('');
       ctx.setLevel(S.level + (o.levelDelta != null ? o.levelDelta : 1));
       countTrial();
@@ -556,8 +608,8 @@ function startRun(g, mode) {
     const whole = Math.ceil(left);
     if (whole !== lastWhole) {
       lastWhole = whole;
-      timerText.textContent = fmtTime(whole);
-      if (whole <= 10 && whole > 0) { Sfx.tick(); timerRow.classList.add('low'); }
+      timeNum.textContent = fmtTime(whole);
+      if (whole <= 10 && whole > 0) { Sfx.tick(); progress.classList.add('low'); timeStat.classList.add('low'); }
     }
     if (left <= 0) { finish('time'); return; }
     raf = requestAnimationFrame(loop);
@@ -577,14 +629,11 @@ function startRun(g, mode) {
     document.removeEventListener('keydown', onKey);
     try { inst && inst.destroy && inst.destroy(); } catch (err) { console.error(err); }
     if (reason === 'silent') return;
-    if (reason === 'quit') {
-      if (App.battery) { renderHome(); } else { renderIntro(g); }
-      return;
-    }
+    if (reason === 'quit') { if (App.battery) renderHome(); else renderIntro(g); return; }
     if (reason === 'practice') { renderPracticeDone(g, S); return; }
     Sfx.end();
     timerFill.style.transform = 'scaleX(0)';
-    timerText.textContent = '0:00';
+    timeNum.textContent = '0:00';
     overlay(h('div', { class: 'done-text' }, "Time's up"));
     setTimeout(() => { if ($('#view').contains(node)) renderResults(g, S, seconds); }, 1400);
   }
@@ -592,13 +641,11 @@ function startRun(g, mode) {
   App.show(node);
   App.cleanup = () => finish('silent');
   document.addEventListener('keydown', onKey);
-  stage.focus && stage.focus();
 
   if (practice) {
     say('Practice round: take your time and read the feedback after each answer.');
     setTimeout(begin, 200);
   } else {
-    // 3-2-1 countdown
     let n = 3;
     const ov = overlay(h('div', { class: 'big-count' }, '3'));
     Sfx.count();
@@ -623,8 +670,5 @@ function startRun(g, mode) {
    Boot
    ========================================================= */
 function boot() {
-  paintSoundToggle();
-  $('#soundToggle').addEventListener('click', () => { Sfx.setMuted(!Sfx.muted); paintSoundToggle(); if (!Sfx.muted) { Sfx.unlock(); Sfx.select(); } });
-  $('#homeLink').addEventListener('click', () => renderHome());
   renderHome();
 }

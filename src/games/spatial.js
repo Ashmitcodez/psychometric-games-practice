@@ -80,13 +80,13 @@ registerGame({
       return null;
     }
     function tileSVG(c) {
-      if (!c) return '<svg viewBox="0 0 100 100" aria-hidden="true"><rect class="tbg" width="100" height="100" rx="18"/><circle class="tdot" cx="50" cy="50" r="7"/></svg>';
+      if (!c) return '<svg viewBox="0 0 100 100" aria-hidden="true"><rect class="tbg" width="100" height="100" rx="2"/><circle class="tdot" cx="50" cy="50" r="7"/></svg>';
       let p = '';
       if (c & N) p += '<line x1="50" y1="50" x2="50" y2="0"/>';
       if (c & E) p += '<line x1="50" y1="50" x2="100" y2="50"/>';
       if (c & S) p += '<line x1="50" y1="50" x2="50" y2="100"/>';
       if (c & W) p += '<line x1="50" y1="50" x2="0" y2="50"/>';
-      return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect class="tbg" width="100" height="100" rx="18"/><g class="tpath">${p}<circle cx="50" cy="50" r="11" stroke="none"/></g></svg>`;
+      return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect class="tbg" width="100" height="100" rx="2"/><g class="tpath">${p}<circle cx="50" cy="50" r="11" stroke="none"/></g></svg>`;
     }
     function newBoard() {
       n = sizeFor(ctx.level);
@@ -118,7 +118,7 @@ registerGame({
         inner.append(e);
         return e;
       });
-      const flag = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 36 V5" stroke="#1B1F3B" stroke-width="3.5" stroke-linecap="round"/><path d="M11 6 H32 L26 13 L32 20 H11 Z" fill="#EA4A52"/></svg>';
+      const flag = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 36 V5" stroke="#191959" stroke-width="3.5" stroke-linecap="round"/><path d="M11 6 H32 L26 13 L32 20 H11 Z" fill="#C21E2B"/></svg>';
       board.replaceChildren(
         h('div', { class: 'track-start', style: { top: `calc(6px + (100% - 12px) * ${(rs + 0.5) / n})` }, title: 'Start' }, h('span')),
         h('div', { class: 'track-inner' }, inner),
@@ -210,11 +210,11 @@ registerGame({
   icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="16" height="16" rx="4" fill="currentColor"/><rect x="21" y="3" width="16" height="16" rx="4" fill="currentColor" opacity=".3"/><rect x="3" y="21" width="16" height="16" rx="4" fill="currentColor" opacity=".3"/><rect x="21" y="21" width="16" height="16" rx="4" fill="currentColor"/></svg>',
   create(ctx) {
     const PALETTES = [
-      ['#F1F4FF', '#3D5AFE', '#EA4A52', '#F2A20A', '#12A673'],
-      ['#FFF6EA', '#7A4BD9', '#2FA8F0', '#F05FA6', '#1B1F3B'],
-      ['#E8FAF2', '#12A673', '#1B1F3B', '#F2A20A', '#EA4A52'],
-      ['#1B1F3B', '#2FA8F0', '#F2A20A', '#F05FA6', '#F1F4FF'],
-      ['#FDF0F0', '#EA4A52', '#3D5AFE', '#12A673', '#F2A20A'],
+      ['#F4F4FA', '#3333B2', '#C21E2B', '#E09200', '#1C7A35'],
+      ['#FBF7EE', '#7B3FA0', '#2E86C1', '#D3548F', '#191959'],
+      ['#EEF5F0', '#1C7A35', '#191959', '#E09200', '#C21E2B'],
+      ['#191959', '#2E86C1', '#E09200', '#D3548F', '#F4F4FA'],
+      ['#FAEFF0', '#C21E2B', '#3333B2', '#1C7A35', '#E09200'],
     ];
     const sizeFor = (L) => (L <= 2 ? 3 : L <= 5 ? 4 : 5);
     const studyFor = (L) => (L <= 2 ? 6 : L <= 5 ? 5 : 4);
@@ -235,7 +235,7 @@ registerGame({
       const pal = R.pick(PALETTES);
       const grad = g.createLinearGradient(0, 0, 480, 480);
       grad.addColorStop(0, pal[0]);
-      grad.addColorStop(1, pal[0] === '#1B1F3B' ? '#2C3260' : '#FFFFFF');
+      grad.addColorStop(1, pal[0] === '#191959' ? '#2B2B78' : '#FFFFFF');
       g.fillStyle = grad; g.fillRect(0, 0, 480, 480);
       // concentric rings in one corner
       const rx = R.pick([0, 480]), ry = R.pick([0, 480]);

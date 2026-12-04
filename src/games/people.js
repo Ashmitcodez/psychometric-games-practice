@@ -17,7 +17,7 @@ registerGame({
   icon: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="currentColor" opacity=".25"/><circle cx="20" cy="20" r="7" fill="currentColor"/></svg>',
   create(ctx) {
     const RED = '#E3262D';
-    const SAFE = ['#3D5AFE', '#12A673', '#2FA8F0', '#7A4BD9', '#1B1F3B'];
+    const SAFE = ['#3333B2', '#1C7A35', '#2E86C1', '#7B3FA0', '#191959'];
     const LURES = ['#FF9F1C', '#F05FA6', '#B4532A', '#D148E8'];
     const view = h('div', { class: 'pulse' });
     const arena = h('div', { class: 'pulse-arena', role: 'button', 'aria-label': 'Reaction board. Tap when a red dot appears.' });

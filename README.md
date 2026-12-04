@@ -2,6 +2,8 @@
 
 Ten timed brain games for practising game-based job assessments. Levels adapt to how you play (right answers move you up, mistakes move you down), and every run is scored on speed and accuracy against the clock.
 
+The interface borrows the look of a LaTeX Beamer presentation (navy section bar, shaded title bands, blocks, booktabs tables, Computer Modern type) in a regular website layout.
+
 **Play it here:** https://ashmitcodez.github.io/psychometric-games-practice/
 
 > Unofficial practice tool. Not affiliated with or endorsed by HireVue or any assessment provider. The games are modelled on publicly described task types; all visuals and sounds are original.
